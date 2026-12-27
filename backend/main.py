@@ -18,6 +18,7 @@ app = FastAPI(title="TaleFjord API")
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
 MODELS = {"tiny", "base", "small"}
+DEVICES = {"cpu", "cuda"}
 LANGUAGES = {"auto", "en", "bn", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "zh"}
 MEDIA_SUFFIXES = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".wma", ".mp4", ".webm", ".mov", ".mkv", ".avi"}
 # One CPU-intensive job at a time. Keep the slot until the worker actually exits.
@@ -58,11 +59,14 @@ async def transcribe(
     file: UploadFile = File(...),
     language: str = Form("auto"),
     model: str = Form("base"),
+    device: str = Form("cpu"),
 ):
     temp_path = None
     acquired = False
     upload_complete = False
     try:
+        if device not in DEVICES:
+            raise HTTPException(400, "Invalid processing device")
         if model not in MODELS:
             raise HTTPException(400, "Invalid model selection")
         if language not in LANGUAGES:
@@ -113,11 +117,17 @@ async def transcribe(
             last_progress = progress
             loop.call_soon_threadsafe(queue.put_nowait, {"progress": progress})
 
+    def report_status(message):
+        nonlocal last_progress
+        last_progress = -1
+        if not cancelled.is_set():
+            loop.call_soon_threadsafe(queue.put_nowait, {"warning": message, "progress": 0})
+
     def worker():
         try:
             return transcribe_audio(
                 temp_path, model, None if language == "auto" else language,
-                report_progress, cancelled,
+                report_progress, cancelled, device, report_status,
             )
         finally:
             remove_temp(temp_path)
