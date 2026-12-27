@@ -15,6 +15,8 @@ const removeFileButton = document.querySelector("#remove-file");
 const transcribeButton = document.querySelector("#transcribe-button");
 const languageSelect = document.querySelector("#language");
 const modelSelect = document.querySelector("#model");
+const deviceSelect = document.querySelector("#device");
+const deviceWarning = document.querySelector("#device-warning");
 const progressArea = document.querySelector("#progress-area");
 const progressLabel = document.querySelector("#progress-label");
 const progressPercent = document.querySelector("#progress-percent");
@@ -101,12 +103,13 @@ function countWords(text) {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
-function displayTranscript(text, language, duration, segments = []) {
+function displayTranscript(text, language, duration, segments = [], device) {
   renderSubtitles(segments);
   transcriptText.textContent = text || "";
   const words = countWords(text || "");
   wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
   const parts = [];
+  if (device) parts.push(device === "cuda" ? "NVIDIA CUDA" : "CPU");
   if (language) parts.push(`Language: ${language}`);
   if (duration) parts.push(`Audio length: ${duration}`);
   resultMeta.textContent = (text ? "" : "No speech detected · ") + (parts.join(" · ") || "Transcription completed");
@@ -128,6 +131,9 @@ async function transcribe() {
   removeFileButton.disabled = true;
   languageSelect.disabled = true;
   modelSelect.disabled = true;
+  deviceSelect.disabled = true;
+  deviceWarning.hidden = true;
+  deviceWarning.textContent = "";
   progressArea.hidden = false;
 
   updateProgress(
@@ -140,6 +146,7 @@ async function transcribe() {
   formData.append("file", selectedFile);
   formData.append("language", languageSelect.value);
   formData.append("model", modelSelect.value);
+  formData.append("device", deviceSelect.value);
 
   try {
     const response = await fetch(API_URL, {
@@ -192,7 +199,11 @@ async function transcribe() {
 
         const payload = JSON.parse(dataLine.slice(5).trim());
 
-        if (typeof payload.progress === "number") {
+        if (payload.warning) {
+          deviceWarning.textContent = payload.warning;
+          deviceWarning.hidden = false;
+          updateProgress(0, "Switching to CPU…", payload.warning);
+        } else if (typeof payload.progress === "number") {
           updateProgress(
             payload.progress,
             "Transcribing…",
@@ -222,6 +233,10 @@ async function transcribe() {
       "Your transcript is ready below."
     );
 
+    if (completedResult.warning) {
+      deviceWarning.textContent = completedResult.warning;
+      deviceWarning.hidden = false;
+    }
     displayTranscript(
       completedResult.text || "",
       completedResult.language || "",
@@ -230,7 +245,8 @@ async function transcribe() {
             Math.floor(completedResult.duration % 60)
           ).padStart(2, "0")}`
         : "",
-      completedResult.segments || []
+      completedResult.segments || [],
+      completedResult.device
     );
 
   } catch (error) {
@@ -248,6 +264,7 @@ async function transcribe() {
     removeFileButton.disabled = false;
     languageSelect.disabled = false;
     modelSelect.disabled = false;
+    deviceSelect.disabled = false;
     transcribeButton.disabled = !selectedFile;
   }
 }
