@@ -38,6 +38,102 @@ let subtitles = [];
 const subtitlePanel = document.querySelector("#subtitle-panel");
 const subtitleList = document.querySelector("#subtitle-list");
 const segmentCount = document.querySelector("#segment-count");
+const modelHint = document.querySelector("#model-hint");
+const mediaPanel = document.querySelector("#media-panel");
+const mediaPlayer = document.querySelector("#media-player");
+const mediaName = document.querySelector("#media-name");
+const mediaNotice = document.querySelector("#media-notice");
+const subtitleSearch = document.querySelector("#subtitle-search");
+const subtitleMatches = document.querySelector("#subtitle-matches");
+let sourceURL = null;
+let player = null;
+
+const modelHints = {
+  tiny: "Fastest and lightest. Best for quick drafts.",
+  base: "Base is a balanced choice for everyday CPU transcription.",
+  small: "More capacity for difficult audio, with increased processing time.",
+  medium: "Advanced: substantially more memory and processing time.",
+  "large-v3-turbo": "Advanced: optimized large model; still demanding on CPU.",
+  "large-v3": "Advanced: largest model here; substantial RAM and processing time."
+};
+function updateModelHint() {
+  modelHint.textContent = modelHints[modelSelect.value] +
+    " First use may download model weights.";
+}
+modelSelect.addEventListener("change", updateModelHint);
+updateModelHint();
+
+function releaseMedia() {
+  const oldPlayer = player;
+  player = null;
+  if (oldPlayer) {
+    oldPlayer.pause();
+    oldPlayer.removeAttribute("src");
+    oldPlayer.load();
+  }
+  mediaPlayer.replaceChildren();
+  if (sourceURL) URL.revokeObjectURL(sourceURL);
+  sourceURL = null;
+  mediaPanel.hidden = true;
+}
+
+function showMedia(file) {
+  releaseMedia();
+  if (!file) return;
+  const isVideo = file.type.startsWith("video/") || /\.(mp4|webm|mov|mkv|avi)$/i.test(file.name);
+  const element = document.createElement(isVideo ? "video" : "audio");
+  sourceURL = URL.createObjectURL(file);
+  element.controls = true;
+  element.preload = "metadata";
+  element.setAttribute("aria-label", "Source recording");
+  if (isVideo) element.playsInline = true;
+  element.addEventListener("error", () => {
+    if (player !== element) return;
+    mediaNotice.textContent = "This browser cannot play the source format. Transcription and exports still work.";
+    updateCaptionButtons();
+  });
+  element.addEventListener("loadedmetadata", () => {
+    if (player === element) updateCaptionButtons();
+  });
+  player = element;
+  mediaName.textContent = file.name;
+  mediaNotice.textContent = "Use the timestamp buttons below to jump to a caption.";
+  mediaPlayer.append(element);
+  element.src = sourceURL;
+  mediaPanel.hidden = false;
+}
+
+function updateCaptionButtons() {
+  for (const button of subtitleList.querySelectorAll(".caption-seek")) {
+    button.disabled = !player || Boolean(player.error) || player.readyState === 0;
+  }
+}
+
+function seekCaption(seconds) {
+  if (!player || player.error || player.readyState === 0) return;
+  try {
+    player.currentTime = Number.isFinite(player.duration) ? Math.min(seconds, player.duration) : seconds;
+    player.play().catch(() => {
+      mediaNotice.textContent = "Position updated. Press play to listen.";
+    });
+  } catch (_) {
+    mediaNotice.textContent = "Seeking is unavailable for this recording.";
+  }
+}
+
+function filterCaptions() {
+  const query = subtitleSearch.value.trim().toLocaleLowerCase();
+  let visible = 0;
+  for (const [index, row] of Array.from(subtitleList.children).entries()) {
+    const segment = subtitles[index];
+    const match = !query || segment.text.toLocaleLowerCase().includes(query) ||
+      timestamp(segment.start).includes(query);
+    row.hidden = !match;
+    if (match) visible++;
+  }
+  subtitleMatches.textContent = query ? visible + " matching captions" : "";
+}
+subtitleSearch.addEventListener("input", filterCaptions);
 
 function formatBytes(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -69,6 +165,7 @@ function setFile(file) {
     return;
   }
 
+  releaseMedia();
   selectedFile = file;
   fileName.textContent = file.name;
   fileSize.textContent = formatBytes(file.size);
@@ -82,6 +179,9 @@ function setFile(file) {
 
 function clearFile() {
   if (activeController) return;
+  releaseMedia();
+  resultSection.hidden = true;
+  progressArea.hidden = true;
   selectedFile = null;
   fileInput.value = "";
   dropzone.hidden = false;
@@ -103,12 +203,14 @@ function countWords(text) {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
-function displayTranscript(text, language, duration, segments = [], device) {
+function displayTranscript(text, language, duration, segments = [], device, model) {
+  showMedia(selectedFile);
   renderSubtitles(segments);
   transcriptText.textContent = text || "";
   const words = countWords(text || "");
   wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
   const parts = [];
+  if (model) parts.push("Model: " + model);
   if (device) parts.push(device === "cuda" ? "NVIDIA CUDA" : "CPU");
   if (language) parts.push(`Language: ${language}`);
   if (duration) parts.push(`Audio length: ${duration}`);
@@ -123,6 +225,7 @@ async function transcribe() {
   if (!selectedFile || activeController) return;
 
   clearError();
+  releaseMedia();
   resultSection.hidden = true;
   activeController = new AbortController();
   transcribeButton.disabled = true;
@@ -246,7 +349,8 @@ async function transcribe() {
           ).padStart(2, "0")}`
         : "",
       completedResult.segments || [],
-      completedResult.device
+      completedResult.device,
+      completedResult.model
     );
 
   } catch (error) {
@@ -342,12 +446,19 @@ function renderSubtitles(segments) {
   subtitleList.replaceChildren();
   subtitlePanel.hidden = subtitles.length === 0;
   subtitlePanel.open = false;
+  subtitleSearch.value = "";
+  subtitleMatches.textContent = "";
   segmentCount.textContent = subtitles.length + " segments";
   for (const [index, segment] of subtitles.entries()) {
-    const row = document.createElement("label");
+    const row = document.createElement("div");
     row.className = "subtitle-row";
-    const time = document.createElement("span");
+    const time = document.createElement("button");
+    time.type = "button";
+    time.className = "caption-seek";
     time.textContent = timestamp(segment.start) + " – " + timestamp(segment.end);
+    time.title = "Play from this caption";
+    time.setAttribute("aria-label", "Play caption " + (index + 1) + " at " + timestamp(segment.start));
+    time.addEventListener("click", () => seekCaption(segment.start));
     const editor = document.createElement("textarea");
     editor.rows = 2;
     editor.value = segment.text;
@@ -356,6 +467,7 @@ function renderSubtitles(segments) {
     row.append(time, editor);
     subtitleList.append(row);
   }
+  updateCaptionButtons();
 }
 
 downloadButton.addEventListener("click", () => {
