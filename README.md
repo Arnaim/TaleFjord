@@ -56,14 +56,16 @@ No GPU is required.
 
 # Installation and Setup
 
-You need to start two separate services:
+**Recommended (v2):** run only the FastAPI backend. The frontend is served at `http://127.0.0.1:8000/app/`. Complete steps 1–4 below, then open that address. The legacy two-server setup remains optional for frontend development.
+
+For the optional two-server setup:
 
 | Service | Address |
 |---|---|
 | Frontend | http://127.0.0.1:5500 |
 | Backend | http://127.0.0.1:8000 |
 
-Keep both terminal windows running while using TaleFjord.
+Keep both terminal windows running only if you choose the optional two-server setup.
 
 ## Step 1: Download the Project
 
@@ -249,7 +251,7 @@ Expected response:
 
 ---
 
-# Step 5: Start the Frontend
+# Step 5: Start the Frontend (optional legacy setup)
 
 Now open a **second terminal window**.
 
@@ -289,15 +291,14 @@ You should see a message indicating that the server is running on port 5500.
 
 Open your browser and visit:
 
-**http://127.0.0.1:5500**
+**http://127.0.0.1:8000/app/** (recommended) or **http://127.0.0.1:5500** (optional legacy setup).
 
 TaleFjord should now be ready to use!
 
 Remember:
 
 - Keep the backend terminal running.
-- Keep the frontend terminal running.
-- Both services must remain active while using the application.
+- Keep the frontend terminal running only if using port 5500.
 
 ---
 
@@ -447,7 +448,7 @@ device="cpu"
 compute_type="int8"
 ```
 
-The backend also caches loaded models so they can be reused during the same running server session.
+The backend caches only the most recently selected model to limit memory usage. It accepts one transcription at a time, copies media in bounded chunks, and rejects files above 512 MiB. Cancellation is cooperative: an active native inference or model download may take time to finish before the next job can start.
 
 ### Progress Updates
 
@@ -545,7 +546,7 @@ If you change the frontend port, remember to update the allowed origins in the b
 
 # Development Notes
 
-TaleFjord currently runs as two separate local services.
+TaleFjord serves its frontend and API from a single FastAPI process by default. The separate frontend server remains supported for development.
 
 | Component | Development Address |
 |---|---|
@@ -554,7 +555,11 @@ TaleFjord currently runs as two separate local services.
 
 The frontend communicates with the backend through the `/api/transcribe` endpoint.
 
-The current project is intended for local development. A single-service production deployment may be added in a future version.
+The application is intended for local loopback use, not public internet hosting. Use Uvicorn’s default loopback binding and do not expose the server without authentication and network-level upload controls.
+
+## Automated checks
+
+From the repository root, install the development test dependency with `python -m pip install -r backend/requirements.txt httpx`. Run `cd backend` followed by `python -m unittest discover -s tests -v`. The API tests mock Whisper inference so they require no model downloads. GitHub Actions also checks Python and JavaScript syntax. Real transcription quality and speed still require local media testing.
 
 ## License
 
