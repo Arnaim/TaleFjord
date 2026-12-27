@@ -30,7 +30,7 @@ body {
   min-height: 100vh;
   background: #111419;
   color: var(--text);
-  font-family: "DM Sans", sans-serif;
+  font-family: "DM Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -64,7 +64,7 @@ button {
   align-items: center;
   text-decoration: none;
   color: var(--text);
-  font: 800 19px "Manrope", sans-serif;
+  font: 800 19px "Manrope", system-ui, sans-serif;
   letter-spacing: -.8px;
 }
 
@@ -128,7 +128,7 @@ p {
 }
 
 h1 {
-  font: 600 clamp(36px, 6vw, 52px)/1.12 "Manrope", sans-serif;
+  font: 600 clamp(36px, 6vw, 52px)/1.12 "Manrope", system-ui, sans-serif;
   letter-spacing: -2.6px;
   margin: 0;
 }
@@ -171,7 +171,7 @@ h1 em {
 
 .panel-heading h2,
 .result-heading h2 {
-  font: 650 19px "Manrope", sans-serif;
+  font: 650 19px "Manrope", system-ui, sans-serif;
   letter-spacing: -.55px;
   margin: 0 0 5px;
 }
@@ -244,7 +244,7 @@ h1 em {
 }
 
 .dropzone h3 {
-  font: 600 14px "Manrope", sans-serif;
+  font: 600 14px "Manrope", system-ui, sans-serif;
   margin: 0 0 5px;
 }
 
@@ -648,7 +648,7 @@ h1 em {
 
   color: #dce2e8;
 
-  font: 14px/1.9 "DM Sans", sans-serif;
+  font: 14px/1.9 "DM Sans", system-ui, sans-serif;
 
   white-space: pre-wrap;
 
@@ -772,3 +772,36 @@ h1 em {
     font-size: 9px;
   }
 }
+
+/* Local subtitle editor */
+.subtitle-panel { margin-top: 22px; padding: 18px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+.subtitle-panel summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+#segment-count { color: var(--muted); font-size: 11px; margin-left: 8px; }
+.subtitle-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.subtitle-list { display: grid; gap: 10px; max-height: 480px; overflow: auto; }
+.subtitle-row { display: grid; grid-template-columns: minmax(0, 175px) minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.subtitle-row span { color: var(--muted); font: 11px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; }
+.subtitle-row textarea { width: 100%; min-height: 58px; resize: vertical; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 9px; font: inherit; font-size: 13px; line-height: 1.5; }
+.subtitle-row textarea:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 600px) { .subtitle-row { grid-template-columns: 1fr; gap: 5px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Model guidance and local review workspace */
+.model-hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 10px 0 0; }
+.device-field { margin-top: 14px; }
+#device-warning { color: #e3c58e; line-height: 1.6; }
+.media-panel { padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+.media-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; justify-content: space-between; margin-bottom: 12px; }
+.media-heading .eyebrow { margin: 0; }
+#media-name { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+#media-player audio, #media-player video { display: block; width: 100%; max-height: 360px; border-radius: 7px; }
+#media-player video { background: #080a0d; }
+.subtitle-search { margin-bottom: 8px; }
+.subtitle-search input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font: inherit; font-size: 13px; padding: 10px; }
+.subtitle-search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#subtitle-matches { margin-bottom: 10px; }
+.caption-seek { font: 11px/1.65 ui-monospace, monospace; color: var(--accent); border: 1px solid var(--border); border-radius: 6px; text-align: left; background: var(--bg); padding: 7px; overflow-wrap: anywhere; }
+.caption-seek:hover:not(:disabled) { border-color: var(--accent); }
+.caption-seek:disabled { opacity: .65; cursor: default; }
+.transcript-text { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .caption-seek { justify-self: start; } .media-panel { padding: 12px; } }

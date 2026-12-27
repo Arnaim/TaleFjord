@@ -15,12 +15,14 @@ No paid API keys or cloud transcription services are required.
 - Drag-and-drop file support
 - Automatic language detection
 - Manual language selection
-- Three Whisper model options: Tiny, Base, and Small
+- Six multilingual Whisper models: Tiny, Base, Small, Medium, Large v3 Turbo, and Large v3
+- Local media playback, searchable captions, and timestamp-to-audio navigation
 - Live transcription progress
 - Editable transcript
 - Copy transcript to clipboard
-- Download transcript as a `.txt` file
-- Local processing using your computer's CPU
+- Download edited plain text as `.txt` or timestamped captions as `.srt` and `.vtt`
+- One-command startup with automatic local browser launch
+- Local processing using your computer's CPU (default), with optional NVIDIA CUDA acceleration
 - No paid API subscriptions required
 
 ## Project Structure
@@ -48,22 +50,28 @@ Before running TaleFjord, make sure you have:
 - An internet connection for the initial dependency and model downloads
 - Sufficient RAM and storage for the selected Whisper model
 
-**Note:** TaleFjord currently uses CPU-based transcription. Performance depends on your processor, available RAM, and selected model.
+**Note:** CPU is the default, using INT8 inference. Intel/AMD integrated graphics users do not need any extra GPU packages. Performance depends on your processor, available RAM, and selected model.
 
-No GPU is required.
+### Optional NVIDIA GPU support
+
+Select NVIDIA CUDA in the processing-device menu only if you have a compatible NVIDIA GPU. Install a compatible NVIDIA driver and the CUDA 12 cuBLAS and cuDNN 9 runtime libraries required by faster-whisper/CTranslate2, following the [upstream GPU setup instructions](https://github.com/SYSTRAN/faster-whisper#gpu). TaleFjord does not install these GPU libraries automatically. GPU mode uses INT8_FLOAT16 to reduce memory usage. If CUDA fails with a recoverable runtime or initialization error, TaleFjord restarts the job once on CPU and displays a warning. Native crashes are not recoverable by this fallback. The result identifies the device actually used. Intel/AMD GPU acceleration is not provided.
 
 ---
 
 # Installation and Setup
 
-You need to start two separate services:
+**Quick start (recommended):** From the repository root, double-click `Start-TaleFjord.bat` on Windows, or run `python3 start.py` on Linux/macOS (including Fish). Python 3.12 is CI-tested. The launcher creates `backend/.venv`, installs dependencies on first use or when requirements change, starts a loopback server, and opens the browser. Keep the terminal open; Ctrl+C stops it. The first transcription for each model may download model weights. Later runs can operate offline with cached models; the UI no longer requests external fonts.
+
+**Manual setup (v2):** run only the FastAPI backend. The frontend is served at `http://127.0.0.1:8000/app/`. Complete steps 1–4 below, then open that address. The legacy two-server setup remains optional for frontend development.
+
+For the optional two-server setup:
 
 | Service | Address |
 |---|---|
 | Frontend | http://127.0.0.1:5500 |
 | Backend | http://127.0.0.1:8000 |
 
-Keep both terminal windows running while using TaleFjord.
+Keep both terminal windows running only if you choose the optional two-server setup.
 
 ## Step 1: Download the Project
 
@@ -249,7 +257,7 @@ Expected response:
 
 ---
 
-# Step 5: Start the Frontend
+# Step 5: Start the Frontend (optional legacy setup)
 
 Now open a **second terminal window**.
 
@@ -289,15 +297,14 @@ You should see a message indicating that the server is running on port 5500.
 
 Open your browser and visit:
 
-**http://127.0.0.1:5500**
+**http://127.0.0.1:8000/app/** (recommended) or **http://127.0.0.1:5500** (optional legacy setup).
 
 TaleFjord should now be ready to use!
 
 Remember:
 
 - Keep the backend terminal running.
-- Keep the frontend terminal running.
-- Both services must remain active while using the application.
+- Keep the frontend terminal running only if using port 5500.
 
 ---
 
@@ -318,13 +325,16 @@ When automatic detection is selected, Whisper attempts to identify the spoken la
 
 ## 3. Select a Whisper Model
 
-TaleFjord currently offers three model options.
+TaleFjord offers six multilingual model options. Base remains the default; the larger models are optional and may require substantially more memory, download storage and time.
 
 | Model | Relative Speed | Relative Accuracy |
 |---|---|---|
 | Tiny | Fastest | Lowest |
 | Base | Moderate | Better |
-| Small | Slowest | Better |
+| Small | Slower | Higher capacity |
+| Medium | Slower | Higher capacity |
+| Large v3 Turbo | Optimized large model; hardware-dependent | High capacity |
+| Large v3 | Most demanding | Highest capacity in this menu |
 
 **Which model should you choose?**
 
@@ -332,7 +342,7 @@ TaleFjord currently offers three model options.
 - **Base:** A reasonable balance between speed and transcription quality.
 - **Small:** Better transcription quality in many cases, but requires more processing time and resources.
 
-Actual results depend on the audio quality, language, and recording conditions.
+For CPU-only or integrated-graphics computers, begin with Base or Small. Use Medium, Large v3 Turbo or Large v3 only if available RAM and processing time permit. Actual results depend on audio quality, language, hardware and recording conditions; model size is not a guarantee of accuracy.
 
 ## 4. Start Transcription
 
@@ -353,6 +363,7 @@ After transcription, you can:
 - Edit the generated transcript.
 - Copy the transcript to your clipboard.
 - Download it as a `.txt` file.
+- Open Timestamped subtitles to search and edit individual captions, click a timestamp to play the source media from that position, and download SRT or WebVTT. Plain transcript edits and caption edits are independent. Browser playback depends on codec support and is separate from backend decoding; unsupported playback does not prevent transcription.
 
 ---
 
@@ -447,7 +458,7 @@ device="cpu"
 compute_type="int8"
 ```
 
-The backend also caches loaded models so they can be reused during the same running server session.
+The backend caches only the most recently selected model to limit memory usage. It accepts one transcription at a time, copies media in bounded chunks, and rejects files above 512 MiB. Cancellation is cooperative: an active native inference or model download may take time to finish before the next job can start.
 
 ### Progress Updates
 
@@ -545,7 +556,7 @@ If you change the frontend port, remember to update the allowed origins in the b
 
 # Development Notes
 
-TaleFjord currently runs as two separate local services.
+TaleFjord serves its frontend and API from a single FastAPI process by default. The separate frontend server remains supported for development.
 
 | Component | Development Address |
 |---|---|
@@ -554,7 +565,11 @@ TaleFjord currently runs as two separate local services.
 
 The frontend communicates with the backend through the `/api/transcribe` endpoint.
 
-The current project is intended for local development. A single-service production deployment may be added in a future version.
+The application is intended for local loopback use, not public internet hosting. Use Uvicorn’s default loopback binding and do not expose the server without authentication and network-level upload controls.
+
+## Automated checks
+
+From the repository root, install the development test dependency with `python -m pip install -r backend/requirements.txt httpx`. Run `cd backend` followed by `python -m unittest discover -s tests -v`. The API tests mock Whisper inference so they require no model downloads. GitHub Actions also checks Python and JavaScript syntax and runs `node --test tests/exports.test.mjs` for subtitle serialization. CI also runs a Chromium browser smoke test using synthetic WAV media and a mocked transcription response. It verifies the workspace and saves a screenshot artifact. Real model downloads, transcription quality, speed and physical GPU compatibility still require local media testing.
 
 ## License
 
