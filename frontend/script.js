@@ -1,3 +1,4 @@
+import { timestamp, subtitleFile } from "./exports.mjs";
 // Same-origin UI served by FastAPI; retain the legacy port-5500 development option.
 const API_URL = location.pathname.startsWith("/app/") 
   ? "/api/transcribe" : "http://127.0.0.1:8000/api/transcribe";
@@ -31,6 +32,10 @@ const errorMessage = document.querySelector("#error-message");
 let selectedFile = null;
 let activeController = null;
 let transcriptFilename = "talefjord-transcript.txt";
+let subtitles = [];
+const subtitlePanel = document.querySelector("#subtitle-panel");
+const subtitleList = document.querySelector("#subtitle-list");
+const segmentCount = document.querySelector("#segment-count");
 
 function formatBytes(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -96,7 +101,8 @@ function countWords(text) {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
-function displayTranscript(text, language, duration) {
+function displayTranscript(text, language, duration, segments = []) {
+  renderSubtitles(segments);
   transcriptText.textContent = text || "";
   const words = countWords(text || "");
   wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
@@ -223,7 +229,8 @@ async function transcribe() {
         ? `${Math.floor(completedResult.duration / 60)}:${String(
             Math.floor(completedResult.duration % 60)
           ).padStart(2, "0")}`
-        : ""
+        : "",
+      completedResult.segments || []
     );
 
   } catch (error) {
@@ -304,12 +311,47 @@ copyButton.addEventListener("click", async () => {
   }
 });
 
-downloadButton.addEventListener("click", () => {
-  const blob = new Blob([transcriptText.innerText], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
+function downloadText(text, filename, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = transcriptFilename;
+  link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderSubtitles(segments) {
+  subtitles = segments.map(segment => ({ ...segment }));
+  subtitleList.replaceChildren();
+  subtitlePanel.hidden = subtitles.length === 0;
+  subtitlePanel.open = false;
+  segmentCount.textContent = subtitles.length + " segments";
+  for (const [index, segment] of subtitles.entries()) {
+    const row = document.createElement("label");
+    row.className = "subtitle-row";
+    const time = document.createElement("span");
+    time.textContent = timestamp(segment.start) + " – " + timestamp(segment.end);
+    const editor = document.createElement("textarea");
+    editor.rows = 2;
+    editor.value = segment.text;
+    editor.setAttribute("aria-label", "Caption " + (index + 1) + ", " + time.textContent);
+    editor.addEventListener("input", () => { segment.text = editor.value; });
+    row.append(time, editor);
+    subtitleList.append(row);
+  }
+}
+
+downloadButton.addEventListener("click", () => {
+  downloadText(transcriptText.innerText, transcriptFilename, "text/plain;charset=utf-8");
 });
+
+for (const format of ["srt", "vtt"]) {
+  document.querySelector("#" + format + "-button").addEventListener("click", () => {
+    try {
+      downloadText(subtitleFile(subtitles, format), transcriptFilename.replace(/\.txt$/, "." + format),
+        format === "vtt" ? "text/vtt;charset=utf-8" : "text/plain;charset=utf-8");
+    } catch (_) {
+      showError("Unable to export subtitle timestamps.");
+    }
+  });
+}
