@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from faster_whisper.utils import available_models
 
 import main
 
@@ -16,6 +17,18 @@ class APITest(unittest.TestCase):
         self.assertEqual(self.client.get("/health").json()["status"], "healthy")
         self.assertIn("TaleFjord", self.client.get("/app/").text)
         self.assertEqual(self.client.get("/app/script.js").status_code, 200)
+
+    def test_supported_models_match_installed_whisper(self):
+        self.assertTrue(main.MODELS.issubset(set(available_models())))
+        self.assertIn("base", main.MODELS)
+
+    def test_advanced_models_are_forwarded(self):
+        for name in ("medium", "large-v3-turbo", "large-v3"):
+            with self.subTest(model=name), patch.object(main, "transcribe_audio", return_value={"text": "Hello", "model": name}) as worker:
+                response = self.client.post("/api/transcribe", files={"file": ("test.wav", b"sample")}, data={"model": name})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(worker.call_args.args[1], name)
+                self.assertIn(name, response.text)
 
     def test_invalid_model(self):
         response = self.client.post("/api/transcribe", files={"file": ("test.wav", b"sample")}, data={"model": "invalid"})
