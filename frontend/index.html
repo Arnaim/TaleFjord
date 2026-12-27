@@ -92,6 +92,19 @@
           </label>
         </div>
 
+        <label class="field" style="margin-top: 14px">
+          <span class="field-label">Processing device</span>
+          <span class="select-wrap">
+            <select id="device" aria-describedby="device-hint">
+              <option value="cpu" selected>CPU · Recommended</option>
+              <option value="cuda">NVIDIA CUDA · Optional</option>
+            </select>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span id="device-hint" class="edit-hint">CPU works without a dedicated GPU. CUDA requires compatible NVIDIA libraries.</span>
+        </label>
+        <p id="device-warning" class="edit-hint" role="status" hidden></p>
+
         <button id="transcribe-button" class="primary-button" type="button" disabled>
           <span>Transcribe file</span>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
