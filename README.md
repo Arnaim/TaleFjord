@@ -19,7 +19,8 @@ No paid API keys or cloud transcription services are required.
 - Live transcription progress
 - Editable transcript
 - Copy transcript to clipboard
-- Download transcript as a `.txt` file
+- Download edited plain text as `.txt` or timestamped captions as `.srt` and `.vtt`
+- One-command startup with automatic local browser launch
 - Local processing using your computer's CPU
 - No paid API subscriptions required
 
@@ -56,7 +57,9 @@ No GPU is required.
 
 # Installation and Setup
 
-**Recommended (v2):** run only the FastAPI backend. The frontend is served at `http://127.0.0.1:8000/app/`. Complete steps 1–4 below, then open that address. The legacy two-server setup remains optional for frontend development.
+**Quick start (recommended):** From the repository root, double-click `Start-TaleFjord.bat` on Windows, or run `python3 start.py` on Linux/macOS (including Fish). Python 3.12 is CI-tested. The launcher creates `backend/.venv`, installs dependencies on first use or when requirements change, starts a loopback server, and opens the browser. Keep the terminal open; Ctrl+C stops it. The first transcription for each model may download model weights. Later runs can operate offline with cached models; the UI no longer requests external fonts.
+
+**Manual setup (v2):** run only the FastAPI backend. The frontend is served at `http://127.0.0.1:8000/app/`. Complete steps 1–4 below, then open that address. The legacy two-server setup remains optional for frontend development.
 
 For the optional two-server setup:
 
@@ -354,6 +357,7 @@ After transcription, you can:
 - Edit the generated transcript.
 - Copy the transcript to your clipboard.
 - Download it as a `.txt` file.
+- Open Timestamped subtitles to edit individual captions and download SRT or WebVTT. Plain transcript edits and caption edits are independent.
 
 ---
 
@@ -559,7 +563,7 @@ The application is intended for local loopback use, not public internet hosting.
 
 ## Automated checks
 
-From the repository root, install the development test dependency with `python -m pip install -r backend/requirements.txt httpx`. Run `cd backend` followed by `python -m unittest discover -s tests -v`. The API tests mock Whisper inference so they require no model downloads. GitHub Actions also checks Python and JavaScript syntax. Real transcription quality and speed still require local media testing.
+From the repository root, install the development test dependency with `python -m pip install -r backend/requirements.txt httpx`. Run `cd backend` followed by `python -m unittest discover -s tests -v`. The API tests mock Whisper inference so they require no model downloads. GitHub Actions also checks Python and JavaScript syntax and runs `node --test tests/exports.test.mjs` for subtitle serialization. Real transcription quality and speed still require local media testing.
 
 ## License
 
