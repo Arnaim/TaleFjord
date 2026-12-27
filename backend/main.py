@@ -61,6 +61,7 @@ async def transcribe(
 ):
     temp_path = None
     acquired = False
+    upload_complete = False
     try:
         if model not in MODELS:
             raise HTTPException(400, "Invalid model selection")
@@ -83,16 +84,23 @@ async def transcribe(
                 size += len(chunk)
                 if size > MAX_UPLOAD_BYTES:
                     raise HTTPException(413, "File exceeds the 512 MiB limit")
-                await asyncio.to_thread(temp.write, chunk)
+                temp.write(chunk)
         if not size:
             raise HTTPException(400, "The selected file is empty")
+        upload_complete = True
     except BaseException:
         remove_temp(temp_path)
         if acquired:
             job_lock.release()
         raise
     finally:
-        await file.close()
+        try:
+            await file.close()
+        except BaseException:
+            if upload_complete:
+                remove_temp(temp_path)
+                job_lock.release()
+            raise
 
     queue = asyncio.Queue()
     loop = asyncio.get_running_loop()
