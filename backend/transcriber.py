@@ -72,6 +72,7 @@ def _transcribe(file_path, model_size, language, progress_callback, cancel_event
         "duration": info.duration,
         "segments": timed_segments,
         "device": device,
+        "model": model_size,
     }
 
 
