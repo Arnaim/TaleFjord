@@ -1,9 +1,7 @@
-// TaleFjord frontend
-// Expected backend: POST /api/transcribe (multipart fields: file, language, model)
-// Optional progress: backend may return JSON { text, language, duration }.
-// For long-running jobs, replace this fetch flow with your backend's job/SSE contract.
-
-const API_URL = "http://127.0.0.1:8000/api/transcribe";
+// Same-origin UI served by FastAPI; retain the legacy port-5500 development option.
+const API_URL = location.pathname.startsWith("/app/") 
+  ? "/api/transcribe" : "http://127.0.0.1:8000/api/transcribe";
+const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 
 const fileInput = document.querySelector("#file-input");
 const dropzone = document.querySelector("#dropzone");
@@ -50,11 +48,14 @@ function clearError() {
 }
 
 function setFile(file) {
+  if (activeController || !file) return;
   clearError();
-  if (!file) return;
+  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+    showError(file.size === 0 ? "The selected file is empty." : "Choose a file no larger than 512 MiB.");
+    return;
+  }
 
-  const allowed = /^(audio|video)\//.test(file.type) ||
-    /\.(mp3|wav|m4a|ogg|flac|aac|wma|mp4|webm|mov|mkv|avi)$/i.test(file.name);
+  const allowed = /\.(mp3|wav|m4a|ogg|flac|aac|wma|mp4|webm|mov|mkv|avi)$/i.test(file.name);
 
   if (!allowed) {
     showError("That file type doesn't look like a supported audio or video file.");
@@ -73,6 +74,7 @@ function setFile(file) {
 }
 
 function clearFile() {
+  if (activeController) return;
   selectedFile = null;
   fileInput.value = "";
   dropzone.hidden = false;
@@ -84,6 +86,7 @@ function updateProgress(percent, label, detail) {
   const safePercent = Math.max(0, Math.min(100, percent));
   progressFill.style.width = `${safePercent}%`;
   progressPercent.textContent = `${Math.round(safePercent)}%`;
+  progressFill.parentElement.setAttribute("aria-valuenow", String(Math.round(safePercent)));
   if (label) progressLabel.textContent = label;
   if (detail) progressDetail.textContent = detail;
 }
@@ -94,13 +97,13 @@ function countWords(text) {
 }
 
 function displayTranscript(text, language, duration) {
-  transcriptText.textContent = text || "No speech was detected in this file.";
+  transcriptText.textContent = text || "";
   const words = countWords(text || "");
   wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
   const parts = [];
   if (language) parts.push(`Language: ${language}`);
   if (duration) parts.push(`Audio length: ${duration}`);
-  resultMeta.textContent = parts.join(" · ") || "Transcription completed";
+  resultMeta.textContent = (text ? "" : "No speech detected · ") + (parts.join(" · ") || "Transcription completed");
   resultSection.hidden = false;
   transcriptFilename = `${(selectedFile?.name || "transcript").replace(/\.[^.]+$/, "")}-transcript.txt`;
   resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -114,6 +117,11 @@ async function transcribe() {
   resultSection.hidden = true;
   activeController = new AbortController();
   transcribeButton.disabled = true;
+  cancelButton.disabled = false;
+  cancelButton.hidden = false;
+  removeFileButton.disabled = true;
+  languageSelect.disabled = true;
+  modelSelect.disabled = true;
   progressArea.hidden = false;
 
   updateProgress(
@@ -149,6 +157,8 @@ async function transcribe() {
       throw new Error(message);
     }
 
+    updateProgress(0, "Preparing transcription…", "Loading the model or analyzing your media. The first run may download model files.");
+
     if (!response.body) {
       throw new Error("Your browser does not support response streaming.");
     }
@@ -162,10 +172,8 @@ async function transcribe() {
     while (true) {
       const { value, done } = await reader.read();
 
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      if (done) buffer += decoder.decode();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      if (done && buffer.trim()) buffer += "\n\n";
       const events = buffer.split(/\r?\n\r?\n/);
       buffer = events.pop() || "";
 
@@ -193,7 +201,9 @@ async function transcribe() {
         if (payload.error) {
           throw new Error(payload.error);
         }
+        if (payload.cancelled) throw new DOMException("Cancelled", "AbortError");
       }
+      if (done) break;
     }
 
     if (!completedResult) {
@@ -218,15 +228,19 @@ async function transcribe() {
 
   } catch (error) {
     if (error.name === "AbortError") {
-      updateProgress(0, "Cancelled", "The request was cancelled.");
+      updateProgress(0, "Cancelled", "The backend will stop after the current processing step. Try again shortly.");
     } else {
       showError(
-        `${error.message} Make sure the FastAPI backend is running at ${API_URL}.`
+        error instanceof TypeError ? "Could not connect to TaleFjord. Make sure the backend is running." : error.message
       );
       progressArea.hidden = true;
     }
   } finally {
     activeController = null;
+    cancelButton.hidden = true;
+    removeFileButton.disabled = false;
+    languageSelect.disabled = false;
+    modelSelect.disabled = false;
     transcribeButton.disabled = !selectedFile;
   }
 }
@@ -268,7 +282,15 @@ dropzone.addEventListener("drop", (event) => {
 
 transcribeButton.addEventListener("click", transcribe);
 cancelButton.addEventListener("click", () => {
-  if (activeController) activeController.abort();
+  if (activeController) {
+    cancelButton.disabled = true;
+    activeController.abort();
+  }
+});
+
+transcriptText.addEventListener("input", () => {
+  const words = countWords(transcriptText.innerText);
+  wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
 });
 
 copyButton.addEventListener("click", async () => {
@@ -289,5 +311,5 @@ downloadButton.addEventListener("click", () => {
   link.href = url;
   link.download = transcriptFilename;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
