@@ -21,7 +21,7 @@ No paid API keys or cloud transcription services are required.
 - Copy transcript to clipboard
 - Download edited plain text as `.txt` or timestamped captions as `.srt` and `.vtt`
 - One-command startup with automatic local browser launch
-- Local processing using your computer's CPU
+- Local processing using your computer's CPU (default), with optional NVIDIA CUDA acceleration
 - No paid API subscriptions required
 
 ## Project Structure
@@ -49,9 +49,11 @@ Before running TaleFjord, make sure you have:
 - An internet connection for the initial dependency and model downloads
 - Sufficient RAM and storage for the selected Whisper model
 
-**Note:** TaleFjord currently uses CPU-based transcription. Performance depends on your processor, available RAM, and selected model.
+**Note:** CPU is the default, using INT8 inference. Intel/AMD integrated graphics users do not need any extra GPU packages. Performance depends on your processor, available RAM, and selected model.
 
-No GPU is required.
+### Optional NVIDIA GPU support
+
+Select NVIDIA CUDA in the processing-device menu only if you have a compatible NVIDIA GPU. Install a compatible NVIDIA driver and the CUDA 12 cuBLAS and cuDNN 9 runtime libraries required by faster-whisper/CTranslate2, following the [upstream GPU setup instructions](https://github.com/SYSTRAN/faster-whisper#gpu). TaleFjord does not install these GPU libraries automatically. GPU mode uses INT8_FLOAT16 to reduce memory usage. If CUDA fails with a recoverable runtime or initialization error, TaleFjord restarts the job once on CPU and displays a warning. Native crashes are not recoverable by this fallback. The result identifies the device actually used. Intel/AMD GPU acceleration is not provided.
 
 ---
 
