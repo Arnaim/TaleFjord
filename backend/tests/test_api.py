@@ -21,6 +21,24 @@ class APITest(unittest.TestCase):
         response = self.client.post("/api/transcribe", files={"file": ("test.wav", b"sample")}, data={"model": "invalid"})
         self.assertEqual(response.status_code, 400)
 
+    def test_invalid_device(self):
+        response = self.client.post("/api/transcribe", files={"file": ("test.wav", b"sample")}, data={"device": "metal"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_cuda_fallback_notice(self):
+        def fake_transcribe(path, model, language, callback, cancel_event, device, status_callback):
+            self.assertEqual(device, "cuda")
+            callback(50)
+            status_callback("Switching to CPU")
+            callback(10)
+            return {"text": "Hi", "device": "cpu", "warning": "Switching to CPU"}
+        with patch.object(main, "transcribe_audio", fake_transcribe):
+            response = self.client.post("/api/transcribe", files={"file": ("test.wav", b"sample")}, data={"device": "cuda"})
+        events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+        self.assertIn({"warning": "Switching to CPU", "progress": 0}, events)
+        self.assertIn({"progress": 10}, events)
+        self.assertEqual(events[-2]["complete"]["device"], "cpu")
+
     def test_invalid_language(self):
         response = self.client.post("/api/transcribe", files={"file": ("test.wav", b"sample")}, data={"language": "invalid"})
         self.assertEqual(response.status_code, 400)
@@ -43,7 +61,8 @@ class APITest(unittest.TestCase):
     def test_stream_and_temp_cleanup(self):
         paths = []
 
-        def fake_transcribe(path, model, language, callback, cancel_event):
+        def fake_transcribe(path, model, language, callback, cancel_event, device, status_callback):
+            self.assertEqual(device, "cpu")
             paths.append(Path(path))
             self.assertEqual(Path(path).read_bytes(), b"sample")
             self.assertEqual(model, "base")
