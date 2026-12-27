@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="TaleFjord API")
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
-MODELS = {"tiny", "base", "small"}
+MODELS = {"tiny", "base", "small", "medium", "large-v3-turbo", "large-v3"}
 DEVICES = {"cpu", "cuda"}
 LANGUAGES = {"auto", "en", "bn", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "zh"}
 MEDIA_SUFFIXES = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".wma", ".mp4", ".webm", ".mov", ".mkv", ".avi"}
