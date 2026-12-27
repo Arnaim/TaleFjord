@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#171b1a">
+  <meta name="theme-color" content="#111419">
   <title>TaleFjord — Transcribe</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@
           </div>
           <h3>Drop your file here</h3>
           <p>or <button id="browse-button" class="text-button" type="button">browse files</button></p>
-          <span class="file-hint">Audio or video · MP3, WAV, M4A, MP4, MOV and more</span>
+          <span class="file-hint">Audio or video · Up to 512 MiB · MP3, WAV, MP4 and more</span>
         </div>
 
         <div id="file-card" class="file-card" hidden>
@@ -102,7 +102,7 @@
 
         <div id="progress-area" class="progress-area" hidden>
           <div class="progress-top"><span id="progress-label">Preparing your file…</span><span id="progress-percent">0%</span></div>
-          <div class="progress-track"><span id="progress-fill"></span></div>
+          <div class="progress-track" role="progressbar" aria-label="Transcription progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
           <p id="progress-detail">This may take a little while depending on file length.</p>
           <button id="cancel-button" class="text-button cancel-button" type="button">Cancel transcription</button>
         </div>
@@ -129,7 +129,7 @@
         </div>
         <div class="transcript-card">
           <div class="transcript-toolbar"><span class="live-dot"></span><span id="transcript-status">Completed</span><span class="toolbar-spacer"></span><span id="word-count">0 words</span></div>
-          <div id="transcript-text" class="transcript-text" contenteditable="true" spellcheck="true" aria-label="Transcript text">Your transcript will appear here.</div>
+          <div id="transcript-text" class="transcript-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="true" aria-label="Transcript text">Your transcript will appear here.</div>
         </div>
         <p class="edit-hint">You can click inside the transcript to make edits before copying or downloading.</p>
       </section>
