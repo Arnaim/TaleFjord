@@ -15,7 +15,8 @@ No paid API keys or cloud transcription services are required.
 - Drag-and-drop file support
 - Automatic language detection
 - Manual language selection
-- Three Whisper model options: Tiny, Base, and Small
+- Six multilingual Whisper models: Tiny, Base, Small, Medium, Large v3 Turbo, and Large v3
+- Local media playback, searchable captions, and timestamp-to-audio navigation
 - Live transcription progress
 - Editable transcript
 - Copy transcript to clipboard
@@ -324,13 +325,16 @@ When automatic detection is selected, Whisper attempts to identify the spoken la
 
 ## 3. Select a Whisper Model
 
-TaleFjord currently offers three model options.
+TaleFjord offers six multilingual model options. Base remains the default; the larger models are optional and may require substantially more memory, download storage and time.
 
 | Model | Relative Speed | Relative Accuracy |
 |---|---|---|
 | Tiny | Fastest | Lowest |
 | Base | Moderate | Better |
-| Small | Slowest | Better |
+| Small | Slower | Higher capacity |
+| Medium | Slower | Higher capacity |
+| Large v3 Turbo | Optimized large model; hardware-dependent | High capacity |
+| Large v3 | Most demanding | Highest capacity in this menu |
 
 **Which model should you choose?**
 
@@ -338,7 +342,7 @@ TaleFjord currently offers three model options.
 - **Base:** A reasonable balance between speed and transcription quality.
 - **Small:** Better transcription quality in many cases, but requires more processing time and resources.
 
-Actual results depend on the audio quality, language, and recording conditions.
+For CPU-only or integrated-graphics computers, begin with Base or Small. Use Medium, Large v3 Turbo or Large v3 only if available RAM and processing time permit. Actual results depend on audio quality, language, hardware and recording conditions; model size is not a guarantee of accuracy.
 
 ## 4. Start Transcription
 
@@ -359,7 +363,7 @@ After transcription, you can:
 - Edit the generated transcript.
 - Copy the transcript to your clipboard.
 - Download it as a `.txt` file.
-- Open Timestamped subtitles to edit individual captions and download SRT or WebVTT. Plain transcript edits and caption edits are independent.
+- Open Timestamped subtitles to search and edit individual captions, click a timestamp to play the source media from that position, and download SRT or WebVTT. Plain transcript edits and caption edits are independent. Browser playback depends on codec support and is separate from backend decoding; unsupported playback does not prevent transcription.
 
 ---
 
@@ -565,7 +569,7 @@ The application is intended for local loopback use, not public internet hosting.
 
 ## Automated checks
 
-From the repository root, install the development test dependency with `python -m pip install -r backend/requirements.txt httpx`. Run `cd backend` followed by `python -m unittest discover -s tests -v`. The API tests mock Whisper inference so they require no model downloads. GitHub Actions also checks Python and JavaScript syntax and runs `node --test tests/exports.test.mjs` for subtitle serialization. Real transcription quality and speed still require local media testing.
+From the repository root, install the development test dependency with `python -m pip install -r backend/requirements.txt httpx`. Run `cd backend` followed by `python -m unittest discover -s tests -v`. The API tests mock Whisper inference so they require no model downloads. GitHub Actions also checks Python and JavaScript syntax and runs `node --test tests/exports.test.mjs` for subtitle serialization. CI also runs a Chromium browser smoke test using synthetic WAV media and a mocked transcription response. It verifies the workspace and saves a screenshot artifact. Real model downloads, transcription quality, speed and physical GPU compatibility still require local media testing.
 
 ## License
 
